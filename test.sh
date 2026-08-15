@@ -8,10 +8,23 @@ B_HEIGHT=36
 
 FPS=10
 
+
+
 BALL="●"
 
 BALL_X=61
 BALL_Y=10
+
+
+PADDLE_BLOCK="█"
+
+PADDLE_HEIGHT=6
+
+PADDLE_LEFT_X=3
+PADDLE_LEFT_Y=$((B_HEIGHT/2 - PADDLE_HEIGHT/2))
+
+PADDLE_RIGHT_X=$((B_WIDTH-2))
+PADDLE_RIGHT_Y=$((B_HEIGHT/2 - PADDLE_HEIGHT/2))
 
 INITIAL_VELOCITY_X=2
 INITIAL_VELOCITY_Y=-1
@@ -68,18 +81,44 @@ calculate_collision() {
         (( INITIAL_VELOCITY_X *= -1 ))
     fi
 
+	# if (( BALL_X >= B_WIDTH || BALL_X <= 1 )); then
+    #     exit
+	# 	# instead of exit handle the sidha boundry case.
+    # fi
+
     if (( BALL_Y >= B_HEIGHT || BALL_Y <= 1 )); then
         (( INITIAL_VELOCITY_Y *= -1 ))
     fi
+}
+
+draw_paddle() {
+    local paddle_x=$1
+    local paddle_y=$2
+
+    for ((i=0; i<PADDLE_HEIGHT; i++)); do
+        printf "\033[$((paddle_y + i));${paddle_x}H%s" "$PADDLE_BLOCK"
+    done
+}
+
+handle_left_paddle(){
+	draw_paddle $PADDLE_LEFT_X $PADDLE_LEFT_Y
+
+}
+
+handle_right_paddle(){
+	draw_paddle $PADDLE_RIGHT_X $PADDLE_RIGHT_Y
+	
 }
 
 
 # while ((BALL_X > 0 && BALL_X < B_WIDTH && BALL_Y > ROW_NUMBER && BALL_Y < B_HEIGHT+ROW_NUMBER-1)); do
 while true; do
 	clear_screen
-	draw_board
-	calculate_collision
 	calculate_ball_co_ordinate
+	calculate_collision
+	draw_board
+	handle_left_paddle
+	handle_right_paddle
 	draw_ball
 	sleep 0.1
 done
