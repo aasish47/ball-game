@@ -28,6 +28,10 @@ KEY_DOWN=$'\x1b[B'
 KEY_FILE=$(mktemp "${TMPDIR:-/tmp}/pong_key.XXXXXX")
 READER_PID=""
 
+# SCORE VARIABLES
+LEFT_PLAYER_SCORE=0
+RIGHT_PLAYER_SCORE=0
+
 # ---------- STATE (input + physics) ----------
 
 move_paddle() {
@@ -68,11 +72,46 @@ calculate_ball_co_ordinate() {
     ((BALL_Y+=INITIAL_VELOCITY_Y))
     if ((BALL_X>B_WIDTH)); then BALL_X=B_WIDTH; fi
     if ((BALL_Y>B_HEIGHT)); then BALL_Y=B_HEIGHT; fi
+	if ((BALL_X<1)); then BALL_X=1; fi
+	if ((BALL_Y<1)); then BALL_Y=1; fi
 }
 
 calculate_collision() {
-    if (( BALL_X >= B_WIDTH || BALL_X <= 1 )); then (( INITIAL_VELOCITY_X *= -1 )); fi
-    if (( BALL_Y >= B_HEIGHT || BALL_Y <= 1 )); then (( INITIAL_VELOCITY_Y *= -1 )); fi
+    # top / bottom walls
+    if (( BALL_Y >= B_HEIGHT || BALL_Y <= 1 )); then
+        (( INITIAL_VELOCITY_Y *= -1 ))
+    fi
+
+    # left paddle — only reflect if the ball is moving toward it and
+    # actually within the paddle's Y range
+    if (( BALL_X <= PADDLE_LEFT_X && INITIAL_VELOCITY_X < 0 )); then
+        if (( BALL_Y >= PADDLE_LEFT_Y && BALL_Y < PADDLE_LEFT_Y + PADDLE_HEIGHT )); then
+            (( INITIAL_VELOCITY_X *= -1 ))
+        fi
+    fi
+
+    # right paddle — same idea, mirrored
+    if (( BALL_X >= PADDLE_RIGHT_X && INITIAL_VELOCITY_X > 0 )); then
+        if (( BALL_Y >= PADDLE_RIGHT_Y && BALL_Y < PADDLE_RIGHT_Y + PADDLE_HEIGHT )); then
+            (( INITIAL_VELOCITY_X *= -1 ))
+        fi
+    fi
+
+    # ball got past a paddle -> that's a point, and the ball needs resetting
+    if (( BALL_X <= 1 )); then
+        (( RIGHT_PLAYER_SCORE += 1 ))
+        reset_ball
+    elif (( BALL_X >= B_WIDTH )); then
+        (( LEFT_PLAYER_SCORE += 1 ))
+        reset_ball
+    fi
+}
+
+reset_ball() {
+    BALL_X=$((B_WIDTH/2))
+    BALL_Y=$((B_HEIGHT/2))
+    (( RANDOM % 2 == 0 )) && INITIAL_VELOCITY_X=2 || INITIAL_VELOCITY_X=-2
+    (( RANDOM % 2 == 0 )) && INITIAL_VELOCITY_Y=1 || INITIAL_VELOCITY_Y=-1
 }
 
 # ---------- DRAWING ----------
@@ -109,6 +148,11 @@ clear_screen() {
     printf '\033[2J\033[H'
 }
 
+draw_score_board() {
+    printf "\033[$((B_HEIGHT + 2));1H\033[KLeft: %-3d  Right: %-3d" \
+        "$LEFT_PLAYER_SCORE" "$RIGHT_PLAYER_SCORE"
+}
+
 # ---------- INPUT READER (separate background process) ----------
 # The only thing allowed to block on read. Runs as its own process, so
 # however long it waits, the render loop below never notices.
@@ -132,6 +176,8 @@ start_input_reader() {
             printf '%s\n' "$key" >> "$KEY_FILE"
         done
     ) &
+	# $! is a special bash parameter that always holds the process ID of the most recently backgrounded job 
+	# — i.e., whatever you just launched with &. 
     READER_PID=$!
 }
 
@@ -163,7 +209,7 @@ draw_board
 draw_paddle "$PADDLE_LEFT_X" "$PADDLE_LEFT_Y"
 draw_paddle "$PADDLE_RIGHT_X" "$PADDLE_RIGHT_Y"
 draw_ball
-
+draw_score_board
 while true; do
     consume_input
     calculate_ball_co_ordinate
@@ -174,6 +220,7 @@ while true; do
     draw_paddle "$PADDLE_LEFT_X" "$PADDLE_LEFT_Y"
     draw_paddle "$PADDLE_RIGHT_X" "$PADDLE_RIGHT_Y"
     draw_ball
+	draw_score_board
 
     sleep 0.1
 done
