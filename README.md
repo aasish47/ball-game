@@ -46,7 +46,7 @@ Screenshots
 
 Here is an preview image showing the game's look in a terminal-style layout. It is an illustrative PNG preview — run the script to see the real terminal UI.
 
-![In-play example](images/preview2.svg)
+![In-play example](images/preview2.png)
 
 Troubleshooting
 - If the screen doesn't render correctly, ensure your TERM environment variable is set to a compatible value (e.g., `xterm-256color`).
