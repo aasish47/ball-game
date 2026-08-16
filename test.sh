@@ -32,23 +32,76 @@ READER_PID=""
 LEFT_PLAYER_SCORE=0
 RIGHT_PLAYER_SCORE=0
 
+# movement state so a short hold persists even if key-repeat is interrupted
+LEFT_MOVE=0            # -1 up, 1 down, 0 none
+RIGHT_MOVE=0           # -1 up, 1 down, 0 none
+LEFT_MOVE_FRAMES=0
+RIGHT_MOVE_FRAMES=0
+HOLD_FRAMES=3         # number of frames to keep moving after last key
+
+# If STICKY_MODE is 1 then pressing a movement key toggles continuous
+# movement for that paddle until the same (or opposite) key is pressed again.
+# This helps work around terminals that stop key-repeat when another key is
+# pressed — enabling sticky mode prevents a second keypress from cancelling
+# the first paddle's movement.
+STICKY_MODE=1
+
 # ---------- STATE (input + physics) ----------
 
 move_paddle() {
     local key=$1
 
+    # Instead of moving immediately, set directional flags and refresh
+    # a small "hold frames" counter so movement persists briefly even if
+    # OS key-repeat is interrupted by another key press.
     case "$key" in
         w)
-            if (( PADDLE_LEFT_Y > 2 )); then (( PADDLE_LEFT_Y-- )); fi
+            if (( STICKY_MODE )); then
+                if (( LEFT_MOVE == -1 )); then
+                    LEFT_MOVE=0
+                else
+                    LEFT_MOVE=-1
+                fi
+            else
+                LEFT_MOVE=-1
+                LEFT_MOVE_FRAMES=$HOLD_FRAMES
+            fi
             ;;
         s)
-            if (( PADDLE_LEFT_Y + PADDLE_HEIGHT < B_HEIGHT )); then (( PADDLE_LEFT_Y++ )); fi
+            if (( STICKY_MODE )); then
+                if (( LEFT_MOVE == 1 )); then
+                    LEFT_MOVE=0
+                else
+                    LEFT_MOVE=1
+                fi
+            else
+                LEFT_MOVE=1
+                LEFT_MOVE_FRAMES=$HOLD_FRAMES
+            fi
             ;;
         "$KEY_UP")
-            if (( PADDLE_RIGHT_Y > 2 )); then (( PADDLE_RIGHT_Y-- )); fi
+            if (( STICKY_MODE )); then
+                if (( RIGHT_MOVE == -1 )); then
+                    RIGHT_MOVE=0
+                else
+                    RIGHT_MOVE=-1
+                fi
+            else
+                RIGHT_MOVE=-1
+                RIGHT_MOVE_FRAMES=$HOLD_FRAMES
+            fi
             ;;
         "$KEY_DOWN")
-            if (( PADDLE_RIGHT_Y + PADDLE_HEIGHT < B_HEIGHT )); then (( PADDLE_RIGHT_Y++ )); fi
+            if (( STICKY_MODE )); then
+                if (( RIGHT_MOVE == 1 )); then
+                    RIGHT_MOVE=0
+                else
+                    RIGHT_MOVE=1
+                fi
+            else
+                RIGHT_MOVE=1
+                RIGHT_MOVE_FRAMES=$HOLD_FRAMES
+            fi
             ;;
     esac
 }
@@ -212,6 +265,44 @@ draw_ball
 draw_score_board
 while true; do
     consume_input
+
+    # apply paddle movement. support both sticky (toggle) and hold-frame modes
+    if (( STICKY_MODE )); then
+        if (( LEFT_MOVE == -1 )); then
+            if (( PADDLE_LEFT_Y > 2 )); then (( PADDLE_LEFT_Y-- )); fi
+        elif (( LEFT_MOVE == 1 )); then
+            if (( PADDLE_LEFT_Y + PADDLE_HEIGHT < B_HEIGHT )); then (( PADDLE_LEFT_Y++ )); fi
+        fi
+
+        if (( RIGHT_MOVE == -1 )); then
+            if (( PADDLE_RIGHT_Y > 2 )); then (( PADDLE_RIGHT_Y-- )); fi
+        elif (( RIGHT_MOVE == 1 )); then
+            if (( PADDLE_RIGHT_Y + PADDLE_HEIGHT < B_HEIGHT )); then (( PADDLE_RIGHT_Y++ )); fi
+        fi
+    else
+        if (( LEFT_MOVE_FRAMES > 0 )); then
+            if (( LEFT_MOVE == -1 )); then
+                if (( PADDLE_LEFT_Y > 2 )); then (( PADDLE_LEFT_Y-- )); fi
+            elif (( LEFT_MOVE == 1 )); then
+                if (( PADDLE_LEFT_Y + PADDLE_HEIGHT < B_HEIGHT )); then (( PADDLE_LEFT_Y++ )); fi
+            fi
+            (( LEFT_MOVE_FRAMES-- ))
+        else
+            LEFT_MOVE=0
+        fi
+
+        if (( RIGHT_MOVE_FRAMES > 0 )); then
+            if (( RIGHT_MOVE == -1 )); then
+                if (( PADDLE_RIGHT_Y > 2 )); then (( PADDLE_RIGHT_Y-- )); fi
+            elif (( RIGHT_MOVE == 1 )); then
+                if (( PADDLE_RIGHT_Y + PADDLE_HEIGHT < B_HEIGHT )); then (( PADDLE_RIGHT_Y++ )); fi
+            fi
+            (( RIGHT_MOVE_FRAMES-- ))
+        else
+            RIGHT_MOVE=0
+        fi
+    fi
+
     calculate_ball_co_ordinate
     calculate_collision
 
